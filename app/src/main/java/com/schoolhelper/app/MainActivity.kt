@@ -119,7 +119,19 @@ private fun rebuild(schedule:MutableList<MutableList<Lesson>>,start:String,dur:I
         Button(onClick={setResult(evaluate(input))},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Color.Black)){Text("=")}
     }else FractionCalc()
 }
-private fun evaluate(s:String):String=try{val clean=s.replace("÷","/").replace("×","*").replace("−","-");val tokens=Regex("\\d+(?:\\.\\d+)?|[()+\\-*/]").findAll(clean).map{it.value}.toList();if(tokens.joinToString("")!=clean.filterNot{it.isWhitespace()})return "Проверьте выражение";var pos=0;fun expr():Double{var v=term();while(pos<tokens.size&&tokens[pos] in listOf("+","-")){val op=tokens[pos++];val b=term();v=if(op=="+")v+b else v-b};return v};fun term():Double{var v=factor();while(pos<tokens.size&&tokens[pos] in listOf("*","/")){val op=tokens[pos++];val b=factor();if(op=="/"&&b==0.0)error("zero");v=if(op=="*")v*b else v/b};return v};fun factor():Double{if(pos>=tokens.size)error("empty");val x=tokens[pos++];return if(x=="("){val v=expr();if(tokens.getOrNull(pos++)!=")")error("paren");v}else if(x=="-")-factor()else x.toDouble()};val v=expr();if(pos!=tokens.size||!v.isFinite())"Проверьте выражение" else "%.8f".format(java.util.Locale.US,v).trimEnd('0').trimEnd('.') }catch(_:Throwable){"Проверьте выражение"}
+private fun evaluate(s:String):String {
+    return try {
+        val clean=s.replace("÷","/").replace("×","*").replace("−","-")
+        val tokens=Regex("\\d+(?:\\.\\d+)?|[()+\\-*/]").findAll(clean).map{it.value}.toList()
+        if(tokens.joinToString("")!=clean.filterNot{it.isWhitespace()}) error("invalid")
+        var pos=0
+        fun expr():Double { var v=term(); while(pos<tokens.size&&tokens[pos] in listOf("+","-")){val op=tokens[pos++];val b=term();v=if(op=="+")v+b else v-b};return v }
+        fun term():Double { var v=factor(); while(pos<tokens.size&&tokens[pos] in listOf("*","/")){val op=tokens[pos++];val b=factor();if(op=="/"&&b==0.0)error("zero");v=if(op=="*")v*b else v/b};return v }
+        fun factor():Double { if(pos>=tokens.size)error("empty");val x=tokens[pos++];return if(x=="("){val v=expr();if(tokens.getOrNull(pos++)!=")")error("paren");v}else if(x=="-")-factor()else x.toDouble() }
+        val v=expr()
+        if(pos!=tokens.size||!v.isFinite())"Проверьте выражение" else "%.8f".format(java.util.Locale.US,v).trimEnd('0').trimEnd('.')
+    } catch(_:Throwable) { "Проверьте выражение" }
+}
 
 @Composable private fun FractionCalc(){var a by remember{mutableStateOf("")};var b by remember{mutableStateOf("")};var op by remember{mutableStateOf("+")};var result by remember{mutableStateOf("Введите числители и знаменатели")};Glass { Text("Простые дроби",fontWeight=FontWeight.Bold);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(a,{a=it},label={Text("a/b")},modifier=Modifier.weight(1f),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(b,{b=it},label={Text("c/d")},modifier=Modifier.weight(1f),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))};Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("+","−","×","÷").forEach{x->FilterChip(op==x,{op=x},label={Text(x)})}};Button(onClick={result=fractionSteps(a,b,op)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Color.Black)){Text("Решить по шагам")}};Glass { Text(result) } }
 private fun fractionSteps(a:String,b:String,op:String):String=try{val p=a.split("/");val q=b.split("/");val an=p[0].toInt();val ad=p[1].toInt();val bn=q[0].toInt();val bd=q[1].toInt();if(ad==0||bd==0)error("zero");val (n,d)=when(op){"+"->(an*bd+bn*ad) to (ad*bd);"−"->(an*bd-bn*ad) to (ad*bd);"×"->(an*bn) to (ad*bd);else->{if(bn==0)error("zero");(an*bd) to (ad*bn)}};val g=gcdInt(n,d);"1) $an/$ad $op $bn/$bd\n2) ${if(op=="+"||op=="−")"Приводим к общему знаменателю" else "Выполняем действие"}\n3) $n/$d\n4) Сокращаем на $g\nОтвет: ${n/g}/${d/g}"}catch(_:Throwable){"Введите дроби в формате числитель/знаменатель. Знаменатель не должен быть нулём."}
